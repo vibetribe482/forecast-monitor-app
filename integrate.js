@@ -213,7 +213,7 @@ function updateSources(connection, source, replacement) {
     const tx = connection.transaction('sources', 'readwrite');
     const store = tx.objectStore('sources');
     const files = {};
-    let candidate, failure;
+    let candidate, failure, backup;
     let history = db.history || [];
     tx.oncomplete = () => resolve({files, candidate});
     tx.onabort = () => reject(failure || tx.error || Error('Сохранение прервано.'));
@@ -222,6 +222,7 @@ function updateSources(connection, source, replacement) {
     keys.onsuccess = () => {
       try {
         for (const [i, key] of keys.result.entries()) {
+          if (key === 'backup') { backup = request.result[i]; continue; }
           if (key === 'history') {
             history = request.result[i];
             continue;
@@ -254,6 +255,7 @@ function updateSources(connection, source, replacement) {
           }
           store.put(replacement, source);
         }
+        if (backup) candidate = backup;
         if (Object.values(files).some(file => file.data)) candidate = {...assembleSources(files, db), history};
       } catch (error) {
         failure = error;

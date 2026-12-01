@@ -72,6 +72,27 @@ async function checkImport(engine) {
     await page.waitForFunction('db.groups.length === 1 && db.real');
     assert.deepEqual(await page.evaluate('forecast(db.groups[0])'), [11, 6, 8]);
     assert.equal(await page.evaluate('db.history.length'), 1);
+    await open('Заказ');
+    await page.locator('#pack').fill('1');
+    await open('Сохранить');
+    await page.locator('#moscow').fill('2');
+    await open('Применить распределение');
+    assert.equal(await page.evaluate('orders()[0][4]'), 3);
+    await open('Импорт');
+    const download = page.waitForEvent('download');
+    await open('Резервная копия');
+    const file = await download;
+    const buffer = require('node:fs').readFileSync(await file.path());
+    assert.ok(JSON.parse(buffer).sources['РП'].data);
+    await open('Заказ');
+    await page.locator('#moscow').fill('0');
+    await open('Применить распределение');
+    await open('Импорт');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('input[accept=".json"]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer});
+    await page.waitForFunction('orders()[0][4] === 3');
+    await page.reload();
+    await page.waitForFunction('db.real && orders()[0][4] === 3');
     console.log(engine.name() + ': import PASS');
   } finally {
     await browser.close();
